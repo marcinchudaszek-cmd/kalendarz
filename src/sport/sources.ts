@@ -1,4 +1,4 @@
-import { parseBiathlon, parseF1, parseMatches, parseSkiJumping, parseSpeedwayGP } from './parsers.ts';
+import { parseBiathlon, parseDartsSchedule, parseF1, parseMatches, parseSkiJumping, parseSpeedwayGP } from './parsers.ts';
 import type { SportEvent, SportKey } from './parsers.ts';
 
 /**
@@ -9,8 +9,30 @@ import type { SportEvent, SportKey } from './parsers.ts';
 export interface PageSpec {
   title: string;
   sports: SportKey[];
-  parse: (text: string, now: Date) => SportEvent[];
+  parse: (text: string, now: Date, ctx: ParseContext) => SportEvent[];
 }
+
+export interface ParseContext {
+  /** Dart: znormalizowane imię i nazwisko → kod kraju. */
+  dartNations: Map<string, string>;
+}
+
+/** Moduł Wikipedii z narodowościami graczy PDC (z niego szablon {{PDCFlag}} rysuje flagi). */
+export const DART_NATIONS_PAGE = 'Module:DartsRankings/data/PDC Players';
+
+/** Turnieje PDC z artykułami na Wikipedii; mecze bierzemy z sekcji „Schedule”, jeśli artykuł ją ma. */
+const DART_EVENTS = [
+  'PDC World Darts Championship',
+  'Premier League Darts',
+  'UK Open',
+  'World Matchplay',
+  'World Grand Prix (darts)',
+  'European Championship (darts)',
+  'Grand Slam of Darts',
+  'Players Championship Finals',
+  'PDC World Masters',
+  'World Series of Darts Finals',
+];
 
 const match = (sport: SportKey, competition: string, minutes: number) => (text: string, now: Date) =>
   parseMatches(text, { sport, competition, minutes }, now);
@@ -69,6 +91,14 @@ export function wikipediaPages(now: Date): PageSpec[] {
     );
     // Żużel
     pages.push({ title: `${a} Speedway Grand Prix`, sports: ['zuzel'], parse: (t) => parseSpeedwayGP(t) });
+  }
+
+  // Dart — rok bieżący i następny (MŚ „2027” grają od grudnia 2026).
+  for (const a of [y, y + 1]) {
+    for (const ev of DART_EVENTS) {
+      const title = `${a} ${ev}`;
+      pages.push({ title, sports: ['dart'], parse: (t, _now, ctx) => parseDartsSchedule(t, title, ctx.dartNations) });
+    }
   }
 
   for (const a of winter) {

@@ -8,6 +8,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.0',
+    date: 'grudzień 2026',
+    items: [
+      'Dart w terminarzach sportowych: mistrzostwa świata PDC i duże turnieje',
+      'Wybierz mecze Polaków, wybranych zawodników albo wszystkie mecze',
+    ],
+  },
+  {
     version: '1.6.0',
     date: 'listopad 2026',
     items: [

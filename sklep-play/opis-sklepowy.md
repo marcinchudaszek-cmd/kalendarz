@@ -90,8 +90,9 @@ swoich wydarzeń. Obsługiwane są także reguły powtarzania i przypomnienia.
 SPORT W KALENDARZU
 Włącz terminarze i dostawaj przypomnienia przed zawodami: mecze reprezentacji Polski
 w piłce nożnej, koszykówce, piłce ręcznej i hokeju (mężczyzn i kobiet), Puchar Świata w skokach
-narciarskich i biatlonie, żużlowe Grand Prix oraz Formuła 1. Godziny w czasie polskim,
-terminarz odświeża się sam.
+narciarskich i biatlonie, żużlowe Grand Prix, Formuła 1 oraz dart (mistrzostwa świata PDC
+i duże turnieje — mecze Polaków, wybranych zawodników albo wszystkie). Godziny w czasie
+polskim, terminarz odświeża się sam.
 
 DZIAŁA BEZ INTERNETU
 Aplikacja nie wymaga połączenia z siecią — łączy się tylko wtedy, gdy włączysz terminarze

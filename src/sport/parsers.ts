@@ -20,7 +20,8 @@ export type SportKey =
   | 'biatlon_m'
   | 'biatlon_k'
   | 'zuzel'
-  | 'f1';
+  | 'f1'
+  | 'dart';
 
 export interface SportEvent {
   id: string;
@@ -34,6 +35,15 @@ export interface SportEvent {
   minutes: number;
   place?: string;
   competition?: string;
+  /** Dart: zawodnicy meczu z kodem kraju — po nich filtrujemy „Polaków” albo wybranych graczy. */
+  players?: DartPlayer[];
+}
+
+export interface DartPlayer {
+  /** Imię i nazwisko jak na Wikipedii. */
+  n: string;
+  /** Kod kraju (POL, ENG…), jeśli znany. */
+  c?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -591,4 +601,171 @@ export function parseF1(json: unknown): SportEvent[] {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Dart (PDC) — sekcja „Schedule” w artykułach turniejów
+// ---------------------------------------------------------------------------
+
+/** Nazwisko bez znaków diakrytycznych i wielkich liter — „Białecki” = „Bialecki”. */
+export function normalizeName(s: string): string {
+  return s
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/[øØ]/g, 'o')
+    .replace(/ß/g, 'ss')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Narodowości graczy: moduł Wikipedii „DartsRankings/data/PDC Players” (z niego szablon PDCFlag
+ * rysuje flagi) plus {{flagathlete|Gracz|POL}} z samego artykułu turnieju.
+ */
+export function dartNations(moduleText: string, ...pages: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const re = /\{\s*"([^"]+)"\s*,\s*"([A-Z]{3})"\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(moduleText))) {
+    out.set(normalizeName(m[1]), m[2]);
+    if (m[3] && m[4]) out.set(normalizeName(`${m[3]} ${m[4]}`), m[2]);
+  }
+  const fa = /\{\{\s*flagathlete\s*\|\s*(?:\[\[(?:[^|\]]*\|)?)?([^|\]{}]+?)(?:\]\])?\s*\|\s*([A-Z]{3})\b/gi;
+  for (const text of pages) {
+    while ((m = fa.exec(text))) {
+      const k = normalizeName(m[1]);
+      if (!out.has(k)) out.set(k, m[2].toUpperCase());
+    }
+  }
+  return out;
+}
+
+const DART_TURNIEJE: [RegExp, string][] = [
+  [/World Darts Championship/i, 'Mistrzostwa świata PDC'],
+  [/European Championship/i, 'Mistrzostwa Europy PDC'],
+  [/Premier League/i, 'Premier League Darts'],
+];
+
+function dartTournament(pageTitle: string): string {
+  const y = pageTitle.match(/\b(19|20)\d{2}\b/)?.[0] ?? '';
+  const name = pageTitle.replace(/\b(19|20)\d{2}\b/, '').replace(/\s*\(darts\)/i, '').trim();
+  const pl = DART_TURNIEJE.find(([re]) => re.test(name))?.[1] ?? name;
+  return `${pl} ${y}`.trim();
+}
+
+/** Przesunięcie strefy z podpisu sesji: GMT/UTC 0, BST 1, CET 1, CEST 2; bez strefy — czas Londynu. */
+function sessionOffset(raw: string, y: number, m: number, d: number): number {
+  if (/\bBST\b|British Summer Time/i.test(raw)) return 1;
+  if (/\bCEST\b/.test(raw)) return 2;
+  if (/\bCET\b/.test(raw)) return 1;
+  if (/\bGMT\b|Greenwich|\bUTC\b|\bWET\b/i.test(raw)) return 0;
+  return warsawOffset(y, m, d) - 1;
+}
+
+function sessionName(raw: string): string {
+  if (/afternoon/i.test(raw)) return 'sesja popołudniowa';
+  if (/evening/i.test(raw)) return 'sesja wieczorna';
+  if (/morning/i.test(raw)) return 'sesja poranna';
+  return '';
+}
+
+function slug(s: string): string {
+  return normalizeName(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+/**
+ * Mecze z sekcji „Schedule” (MŚ PDC, World Matchplay, Grand Slam…). Dni to nagłówki
+ * {{hidden begin|title=Friday, 11 December 2026}}, godzina sesji stoi w podpisie tabeli
+ * („Evening session (19:00 GMT)”). Mecze pojawiają się tam, gdy znane są pary — kolejne rundy
+ * dopisują się same przy odświeżaniu.
+ */
+export function parseDartsSchedule(text: string, pageTitle: string, nations: Map<string, string>): SportEvent[] {
+  const start = text.search(/^==\s*Schedule\s*==\s*$/im);
+  if (start < 0) return [];
+  const rest = text.slice(start).replace(/^==\s*Schedule\s*==\s*$/im, '');
+  const endRel = rest.search(/^==[^=]/m);
+  const section = endRel < 0 ? rest : rest.slice(0, endRel);
+
+  const titleYear = +(pageTitle.match(/\b(19|20)\d{2}\b/)?.[0] ?? new Date().getFullYear());
+  const isWorlds = /World Darts Championship/i.test(pageTitle);
+  const tournament = dartTournament(pageTitle);
+  const info = findTemplates(text, /^\s*infobox/i)[0];
+  const ip = info ? templateParams(info.body) : {};
+  const venue = plain(ip.venue ?? '');
+  const city = polishPlace(plain(ip.location ?? ip.city ?? '').replace(/,\s*(England|Scotland|Wales|United Kingdom|UK)$/i, ''));
+  const place = [venue, city].filter(Boolean).join(', ') || undefined;
+
+  const events: SportEvent[] = [];
+  let date: { y: number; m: number; d: number } | null = null;
+  type SessionTime = { h: number; min: number; raw: string } | null;
+  let time: SessionTime = null;
+  /** Godzina z nagłówka dnia — obowiązuje każdą tabelę tego dnia, chyba że podpis poda inną. */
+  let dayTime: SessionTime = null;
+  let session = '';
+  let row = '';
+
+  const flush = () => {
+    if (!date || !row) { row = ''; return; }
+    const names = [...row.matchAll(/\{\{\s*PDCFlag\s*\|\s*([^|}]+)/gi)].map((x) => plain(x[1]).trim());
+    row = '';
+    if (names.length < 2 || names.some((n) => !n || /^(tbd|tba|winner|loser|match)\b/i.test(n))) return;
+    const [a, b] = names;
+    const players: DartPlayer[] = [a, b].map((n) => ({ n, c: nations.get(normalizeName(n)) }));
+    const ymd = `${date.y}-${pad(date.m)}-${pad(date.d)}`;
+    const ev: SportEvent = {
+      id: `dart-${slug(tournament)}-${ymd}-${slug(a)}-${slug(b)}`,
+      sports: ['dart'],
+      title: `Dart: ${a} – ${b}`,
+      start: ymd,
+      allDay: true,
+      minutes: 45,
+      place,
+      competition: session ? `${tournament}, ${session} (godzina to początek sesji)` : tournament,
+      players,
+    };
+    if (time) {
+      const off = sessionOffset(time.raw, date.y, date.m, date.d);
+      ev.start = new Date(Date.UTC(date.y, date.m - 1, date.d, time.h, time.min) - off * 3600000).toISOString();
+      ev.allDay = false;
+    }
+    events.push(ev);
+  };
+
+  for (const line of section.split('\n')) {
+    const t = line.trim();
+    if (/^\|-|^\|\}/.test(t)) { flush(); continue; }
+    const header = /^\{\{\s*hidden ?begin/i.test(t) || /^=+/.test(t) || /^;/.test(t) || /^'''[^{]*'''$/.test(t);
+    if (header) {
+      flush();
+      const label = t.match(/title\s*=\s*([^|}]+)/i)?.[1] ?? t;
+      const pd = parseDate(label);
+      if (pd) {
+        let y = pd.y ?? titleYear;
+        // MŚ „2027” zaczynają się w grudniu 2026.
+        if (!pd.y && isWorlds && pd.m >= 11) y = titleYear - 1;
+        date = { y, m: pd.m, d: pd.d };
+        const tm = plain(label).match(/\b(\d{1,2}):(\d{2})\b/);
+        dayTime = tm ? { h: +tm[1], min: +tm[2], raw: label } : null;
+        time = dayTime;
+        session = '';
+      }
+      continue;
+    }
+    if (/^\|\+/.test(t) || /^\{\|/.test(t)) {
+      flush();
+      if (/^\{\|/.test(t)) { time = dayTime; session = ''; }
+      if (/^\|\+/.test(t)) {
+        const tm = plain(t).match(/\b(\d{1,2})[:.](\d{2})\b/);
+        time = tm ? { h: +tm[1], min: +tm[2], raw: t } : dayTime;
+        session = sessionName(t);
+      }
+      continue;
+    }
+    if (/^[|!]/.test(t)) row += ' ' + t;
+  }
+  flush();
+  return events;
 }

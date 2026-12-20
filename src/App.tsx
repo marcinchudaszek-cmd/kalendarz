@@ -59,6 +59,7 @@ import {
   SPORT_REFRESH_MS,
   SPORT_RETRY_MS,
   mergeSportEvents,
+  dartPlayerNames,
 } from './sport/sportStore';
 import { fetchSportEvents } from './sport/fetchSport';
 import { SportSettingsPanel } from './components/SportSettingsPanel';
@@ -191,6 +192,8 @@ function App() {
     () => (sportCache && sportSettings.selected.length > 0 ? sportCalendarEvents(sportCache.events, sportSettings) : []),
     [sportCache, sportSettings]
   );
+
+  const dartSuggestions = useMemo(() => dartPlayerNames(sportCache?.events ?? []), [sportCache]);
 
   /** Własne wydarzenia i sport — z nich powstają przypomnienia. */
   const reminderEvents = useMemo(() => [...expandedEvents, ...sportEvents], [expandedEvents, sportEvents]);
@@ -639,6 +642,7 @@ function App() {
                 count={sportEvents.length}
                 error={sportError}
                 onRefresh={() => void refreshSport(sportSettings.selected)}
+                dartSuggestions={dartSuggestions}
               />
             }
           />

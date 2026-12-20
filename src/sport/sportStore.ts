@@ -1,5 +1,6 @@
 import { CATEGORY_COLORS } from '../categoryColors';
 import { CalendarEvent, Category } from '../types';
+import { normalizeName } from './parsers.ts';
 import type { SportEvent, SportKey } from './parsers.ts';
 
 export type { SportKey };
@@ -9,7 +10,13 @@ export interface SportSettings {
   selected: SportKey[];
   /** Ile minut przed meczem/wyścigiem przypomnieć. null = bez przypomnień. */
   reminderMinutes: number | null;
+  /** Dart: które mecze pokazywać. */
+  dartFilter: DartFilter;
+  /** Dart: zawodnicy wybrani ręcznie (nazwiska, np. „Ratajski”). */
+  dartPlayers: string[];
 }
+
+export type DartFilter = 'polacy' | 'wybrani' | 'wszyscy';
 
 export interface SportCache {
   /** Dla jakiego wyboru pobrano dane — po zmianie wyboru pobieramy od nowa. */
@@ -46,6 +53,7 @@ export const SPORT_OPTIONS: { group: string; items: { key: SportKey; label: stri
   { group: 'Biatlon – Puchar Świata', items: [{ key: 'biatlon_m', label: 'Mężczyźni' }, { key: 'biatlon_k', label: 'Kobiety' }] },
   { group: 'Żużel', items: [{ key: 'zuzel', label: 'Grand Prix (mistrzostwa świata)' }] },
   { group: 'Formuła 1', items: [{ key: 'f1', label: 'Wyścigi, sprinty i kwalifikacje' }] },
+  { group: 'Dart – PDC', items: [{ key: 'dart', label: 'Mistrzostwa świata i duże turnieje' }] },
 ];
 
 const ALL_KEYS = new Set<SportKey>(SPORT_OPTIONS.flatMap((g) => g.items.map((i) => i.key)));
@@ -62,7 +70,8 @@ export const SPORT_CATEGORY: Category = {
 
 const SETTINGS_KEY = 'kalendarz.sport';
 const CACHE_KEY = 'kalendarz.sportTerminarz';
-export const DEFAULT_SPORT_SETTINGS: SportSettings = { selected: [], reminderMinutes: 30 };
+export const DEFAULT_SPORT_SETTINGS: SportSettings = { selected: [], reminderMinutes: 30, dartFilter: 'polacy', dartPlayers: [] };
+const DART_FILTERS: DartFilter[] = ['polacy', 'wybrani', 'wszyscy'];
 /** Terminarz odświeżamy najwyżej co tyle — godziny meczów zmieniają się rzadko. */
 export const SPORT_REFRESH_MS = 12 * 60 * 60 * 1000;
 /** Wydarzenia całodniowe (skoki, biatlon, żużel) — przypomnienie wieczorem dzień wcześniej, o 20:00. */
@@ -76,6 +85,8 @@ export function loadSportSettings(): SportSettings {
       selected: Array.isArray(raw.selected) ? raw.selected.filter((k): k is SportKey => ALL_KEYS.has(k)) : [],
       reminderMinutes:
         raw.reminderMinutes === null || typeof raw.reminderMinutes === 'number' ? raw.reminderMinutes : 30,
+      dartFilter: DART_FILTERS.includes(raw.dartFilter as DartFilter) ? (raw.dartFilter as DartFilter) : 'polacy',
+      dartPlayers: Array.isArray(raw.dartPlayers) ? raw.dartPlayers.filter((p): p is string => typeof p === 'string') : [],
     };
   } catch {
     return DEFAULT_SPORT_SETTINGS;
@@ -112,12 +123,32 @@ export function saveSportCache(c: SportCache | null): void {
   }
 }
 
+/** Czy mecz darta pasuje do wyboru: Polacy, wybrani zawodnicy (po fragmencie nazwiska) albo wszystkie. */
+export function dartMatchWanted(e: SportEvent, settings: SportSettings): boolean {
+  const players = e.players ?? [];
+  if (settings.dartFilter === 'wszyscy') return true;
+  if (settings.dartFilter === 'polacy') return players.some((p) => p.c === 'POL');
+  const wanted = settings.dartPlayers.map(normalizeName).filter(Boolean);
+  return players.some((p) => {
+    const n = normalizeName(p.n);
+    return wanted.some((w) => n === w || n.split(' ').includes(w) || (w.includes(' ') && n.includes(w)));
+  });
+}
+
+/** Wszyscy zawodnicy z pobranego terminarza darta — podpowiedzi przy wyborze graczy. */
+export function dartPlayerNames(events: SportEvent[]): string[] {
+  const names = new Set<string>();
+  for (const e of events) for (const p of e.players ?? []) names.add(p.n);
+  return [...names].sort((a, b) => a.localeCompare(b, 'pl'));
+}
+
 /** Terminy z sieci → wydarzenia kalendarza (tylko do odczytu). */
 export function sportCalendarEvents(events: SportEvent[], settings: SportSettings): CalendarEvent[] {
   const wanted = new Set(settings.selected);
   const out: CalendarEvent[] = [];
   for (const e of events) {
     if (!e.sports.some((s) => wanted.has(s))) continue;
+    if (e.sports.includes('dart') && !dartMatchWanted(e, settings)) continue;
     let start: Date;
     let end: Date;
     if (e.allDay) {

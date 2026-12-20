@@ -1,4 +1,5 @@
-import { F1_URL, parseF1, wikipediaPages } from './sources.ts';
+import { DART_NATIONS_PAGE, F1_URL, parseF1, wikipediaPages } from './sources.ts';
+import { dartNations } from './parsers.ts';
 import type { SportEvent, SportKey } from './parsers.ts';
 
 const WIKI_API = 'https://en.wikipedia.org/w/api.php';
@@ -63,6 +64,7 @@ export async function fetchSportEvents(selected: SportKey[], now = new Date()): 
 
   const pages = wikipediaPages(now).filter((p) => p.sports.some((s) => wanted.has(s)));
   const titles = [...new Set(pages.map((p) => p.title))];
+  if (wanted.has('dart')) titles.push(DART_NATIONS_PAGE);
   const texts = new Map<string, string>();
   for (let i = 0; i < titles.length; i += PACZKA) {
     const part = titles.slice(i, i + PACZKA);
@@ -72,13 +74,16 @@ export async function fetchSportEvents(selected: SportKey[], now = new Date()): 
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));
       for (const p of pages) if (part.includes(p.title)) p.sports.forEach((s) => failed.add(s));
+      if (part.includes(DART_NATIONS_PAGE)) failed.add('dart');
     }
   }
+  const dartTexts = pages.filter((p) => p.sports.includes('dart')).map((p) => texts.get(p.title) ?? '');
+  const ctx = { dartNations: wanted.has('dart') ? dartNations(texts.get(DART_NATIONS_PAGE) ?? '', ...dartTexts) : new Map<string, string>() };
   for (const page of pages) {
     const text = texts.get(page.title);
     if (!text) continue;
     try {
-      events.push(...page.parse(text, now));
+      events.push(...page.parse(text, now, ctx));
     } catch (e) {
       errors.push(`${page.title}: ${e instanceof Error ? e.message : String(e)}`);
     }
