@@ -1,4 +1,4 @@
-import { parseBiathlon, parseDartsSchedule, parseF1, parseMatches, parseSkiJumping, parseSpeedwayGP } from './parsers.ts';
+import { parseBiathlon, parseDartsSchedule, parseF1, parseMatches, parseSkiJumping, parseSpeedwayGP, parseVolleyball } from './parsers.ts';
 import type { SportEvent, SportKey } from './parsers.ts';
 
 /**
@@ -89,6 +89,17 @@ export function wikipediaPages(now: Date): PageSpec[] {
       { title: `Ice hockey at the ${a} Winter Olympics – Women's qualification`, sports: ['hokej_k'], parse: match('hokej_k', `Kwalifikacje olimpijskie kobiet ${a} w hokeju`, 150) },
       { title: `Ice hockey at the ${a} Winter Olympics – Women's tournament`, sports: ['hokej_k'], parse: match('hokej_k', `Igrzyska ${a} – hokej kobiet`, 150) },
     );
+    // Siatkówka — Liga Narodów, mistrzostwa świata i Europy (z kwalifikacjami), igrzyska.
+    for (const [plec, sport, k] of [["Men's", 'siatka_m', ''], ["Women's", 'siatka_k', ' kobiet']] as const) {
+      const vb = (title: string, competition: string) =>
+        pages.push({ title, sports: [sport], parse: (t) => parseVolleyball(t, title, { sport, competition, minutes: 120 }) });
+      vb(`${a} FIVB ${plec} Volleyball Nations League`, `Liga Narodów${k} ${a}`);
+      vb(`${a} FIVB ${plec} Volleyball World Championship`, `MŚ${k} ${a} w siatkówce`);
+      vb(`${a} ${plec} European Volleyball Championship`, `ME${k} ${a} w siatkówce`);
+      vb(`${a} ${plec} European Volleyball Championship qualification`, `Kwalifikacje ME${k} ${a}`);
+      vb(`Volleyball at the ${a} Summer Olympics – ${plec} tournament`, `Igrzyska ${a} – siatkówka${k}`);
+      vb(`Volleyball at the ${a} Summer Olympics – ${plec} qualification`, `Kwalifikacje olimpijskie${k} ${a}`);
+    }
     // Żużel
     pages.push({ title: `${a} Speedway Grand Prix`, sports: ['zuzel'], parse: (t) => parseSpeedwayGP(t) });
   }

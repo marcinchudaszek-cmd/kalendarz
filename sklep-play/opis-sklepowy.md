@@ -89,7 +89,7 @@ swoich wydarzeń. Obsługiwane są także reguły powtarzania i przypomnienia.
 
 SPORT W KALENDARZU
 Włącz terminarze i dostawaj przypomnienia przed zawodami: mecze reprezentacji Polski
-w piłce nożnej, koszykówce, piłce ręcznej i hokeju (mężczyzn i kobiet), Puchar Świata w skokach
+w piłce nożnej, siatkówce, koszykówce, piłce ręcznej i hokeju (mężczyzn i kobiet), Puchar Świata w skokach
 narciarskich i biatlonie, żużlowe Grand Prix, Formuła 1 oraz dart (mistrzostwa świata PDC
 i duże turnieje — mecze Polaków, wybranych zawodników albo wszystkie). Godziny w czasie
 polskim, terminarz odświeża się sam.

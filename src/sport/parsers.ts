@@ -21,7 +21,9 @@ export type SportKey =
   | 'biatlon_k'
   | 'zuzel'
   | 'f1'
-  | 'dart';
+  | 'dart'
+  | 'siatka_m'
+  | 'siatka_k';
 
 export interface SportEvent {
   id: string;
@@ -312,6 +314,8 @@ const PREFIKS: Partial<Record<SportKey, string>> = {
   reczna_k: 'Piłka ręczna kobiet',
   hokej_m: 'Hokej',
   hokej_k: 'Hokej kobiet',
+  siatka_m: 'Siatkówka',
+  siatka_k: 'Siatkówka kobiet',
 };
 
 export function parseMatches(text: string, src: MatchSource, now: Date, team = 'POL'): SportEvent[] {
@@ -768,4 +772,59 @@ export function parseDartsSchedule(text: string, pageTitle: string, nations: Map
   }
   flush();
   return events;
+}
+
+// ---------------------------------------------------------------------------
+// Siatkówka — szablony {{Vb res 12|data|godzina|drużyna|wynik|drużyna|…}}
+// ---------------------------------------------------------------------------
+
+/** Strefa z linijki „All times are Central European Summer Time (UTC+02:00)” przed tabelą. */
+function volleyOffsetBefore(text: string, index: number): number | null {
+  const before = text.slice(Math.max(0, index - 30000), index);
+  const all = [...before.matchAll(/[Aa]ll times[^\n]{0,160}?UTC\s*([+−–-])\s*(\d{1,2})(?::(\d{2}))?/g)];
+  const last = all[all.length - 1];
+  if (!last) return null;
+  return (last[1] === '+' ? 1 : -1) * (+last[2] + (last[3] ? +last[3] / 60 : 0));
+}
+
+const SKROTY: Record<string, string> = {
+  jan: 'January', feb: 'February', mar: 'March', apr: 'April', jun: 'June', jul: 'July',
+  aug: 'August', sep: 'September', sept: 'September', oct: 'October', nov: 'November', dec: 'December',
+};
+
+/** „24 Jun” → „24 June” (tabele siatkarskie skracają miesiące). */
+function expandMonth(raw: string): string {
+  return raw.replace(/\b([A-Za-z]{3,4})\.?(?=\s|$|\s*\d)/g, (w, m: string) => SKROTY[m.toLowerCase()] ?? w);
+}
+
+/** Mecze reprezentacji Polski z artykułu turnieju siatkarskiego (Liga Narodów, MŚ, ME, igrzyska). */
+export function parseVolleyball(text: string, pageTitle: string, src: MatchSource, team = 'POL'): SportEvent[] {
+  const pageYear = +(pageTitle.match(/\b(19|20)\d{2}\b/)?.[0] ?? new Date().getFullYear());
+  const out: SportEvent[] = [];
+  for (const { body, index } of findTemplates(text, /^\s*vb ?res ?\d+\s*\|/i)) {
+    const parts = splitTopLevel(body, '|').map((x) => x.trim());
+    const [, rawDate = '', rawTime = '', t1 = '', , t2 = ''] = parts;
+    const c1 = teamCode(t1);
+    const c2 = teamCode(t2);
+    if (c1 !== team && c2 !== team) continue;
+    const ymd = parseDate(expandMonth(rawDate));
+    if (!ymd) continue;
+    const date = { ...ymd, y: ymd.y ?? pageYear };
+    const offset = volleyOffsetBefore(text, index);
+    const start = /\d{1,2}[:.]\d{2}/.test(rawTime)
+      ? toUtc(date, rawTime, offset)
+      : null;
+    const dayIso = `${date.y}-${pad(date.m)}-${pad(date.d)}`;
+    const teams = `${c1 ? countryName(c1) : plain(t1)} – ${c2 ? countryName(c2) : plain(t2)}`;
+    out.push({
+      id: `${src.sport}:${dayIso}:${c1}-${c2}`,
+      sports: [src.sport],
+      title: `${PREFIKS[src.sport] ?? 'Siatkówka'}: ${teams}`,
+      start: start ? start.toISOString() : dayIso,
+      allDay: !start,
+      minutes: src.minutes,
+      competition: src.competition,
+    });
+  }
+  return out;
 }

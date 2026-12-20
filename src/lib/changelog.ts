@@ -8,6 +8,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.0',
+    date: 'grudzień 2026',
+    items: [
+      'Siatkówka w terminarzach sportowych: reprezentacje Polski mężczyzn i kobiet — Liga Narodów, mistrzostwa świata i Europy, igrzyska',
+    ],
+  },
+  {
     version: '1.7.0',
     date: 'grudzień 2026',
     items: [

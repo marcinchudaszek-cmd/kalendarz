@@ -48,6 +48,7 @@ export const SPORT_OPTIONS: { group: string; items: { key: SportKey; label: stri
   { group: 'Piłka nożna – reprezentacja Polski', items: [{ key: 'pilka_m', label: 'Mężczyźni' }, { key: 'pilka_k', label: 'Kobiety' }] },
   { group: 'Koszykówka – reprezentacja Polski', items: [{ key: 'kosz_m', label: 'Mężczyźni' }, { key: 'kosz_k', label: 'Kobiety' }] },
   { group: 'Piłka ręczna – reprezentacja Polski', items: [{ key: 'reczna_m', label: 'Mężczyźni' }, { key: 'reczna_k', label: 'Kobiety' }] },
+  { group: 'Siatkówka – reprezentacja Polski', items: [{ key: 'siatka_m', label: 'Mężczyźni' }, { key: 'siatka_k', label: 'Kobiety' }] },
   { group: 'Hokej na lodzie – reprezentacja Polski', items: [{ key: 'hokej_m', label: 'Mężczyźni' }, { key: 'hokej_k', label: 'Kobiety' }] },
   { group: 'Skoki narciarskie – Puchar Świata', items: [{ key: 'skoki_m', label: 'Mężczyźni' }, { key: 'skoki_k', label: 'Kobiety' }] },
   { group: 'Biatlon – Puchar Świata', items: [{ key: 'biatlon_m', label: 'Mężczyźni' }, { key: 'biatlon_k', label: 'Kobiety' }] },

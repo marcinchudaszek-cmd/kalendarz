@@ -13,7 +13,7 @@ globalThis.fetch = (input, init = {}) =>
   plainFetch(input, { ...init, headers: { ...(init.headers as Record<string, string>), 'User-Agent': 'KalendarzBeagleapps-test/1.0 (https://beagleapps.pl)' } });
 
 const now = new Date();
-const ALL: SportKey[] = ['pilka_m', 'pilka_k', 'kosz_m', 'kosz_k', 'reczna_m', 'reczna_k', 'hokej_m', 'hokej_k', 'skoki_m', 'skoki_k', 'biatlon_m', 'biatlon_k', 'zuzel', 'f1', 'dart'];
+const ALL: SportKey[] = ['pilka_m', 'pilka_k', 'kosz_m', 'kosz_k', 'reczna_m', 'reczna_k', 'hokej_m', 'hokej_k', 'skoki_m', 'skoki_k', 'biatlon_m', 'biatlon_k', 'zuzel', 'f1', 'dart', 'siatka_m', 'siatka_k'];
 const asked = process.argv.slice(2) as SportKey[];
 const { events, errors } = await fetchSportEvents(asked.length ? asked : ALL, now);
 const bySport = new Map<string, typeof events>();
