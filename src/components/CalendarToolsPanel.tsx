@@ -4,6 +4,7 @@ import { isNativePlatform } from '../utils/nativeNotifications';
 import { eventsToIcs, parseIcs } from '../icsUtils';
 import { format } from '../calendarUtils';
 import { cn } from '../utils/cn';
+import { TicketImportModal } from './TicketImportModal';
 
 const SHORTCUTS: [string, string][] = [
   ['R', 'Rok'],
@@ -43,6 +44,16 @@ export const CalendarToolsPanel: React.FC<CalendarToolsPanelProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [ticketOpen, setTicketOpen] = useState(false);
+
+  const handleTickets = (added: CalendarEvent[]) => {
+    onImport(added);
+    setStatus(
+      added.length === 1
+        ? `Dodano bilet: ${added[0].title}, ${format(added[0].start, 'd MMMM yyyy')}.`
+        : `Dodano ${added.length} wydarzenia z biletów.`
+    );
+  };
 
   const handleExport = () => {
     const ics = eventsToIcs(events, categories);
@@ -121,6 +132,21 @@ export const CalendarToolsPanel: React.FC<CalendarToolsPanelProps> = ({
           Importuj .ics
         </button>
       </div>
+
+      <button
+        type="button"
+        onClick={() => setTicketOpen(true)}
+        className="mt-2 w-full px-3 py-1.5 text-xs font-medium text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+      >
+        Dodaj bilet z maila (Eventim)
+      </button>
+      <TicketImportModal
+        isOpen={ticketOpen}
+        onClose={() => setTicketOpen(false)}
+        categories={categories}
+        onAdd={handleTickets}
+        makeId={makeId}
+      />
 
       <input
         ref={fileInputRef}

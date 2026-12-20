@@ -94,6 +94,11 @@ narciarskich i biatlonie, żużlowe Grand Prix, Formuła 1 oraz dart (mistrzostw
 i duże turnieje — mecze Polaków, wybranych zawodników albo wszystkie). Godziny w czasie
 polskim, terminarz odświeża się sam.
 
+BILETY Z MAILA
+Kupiłeś bilet na koncert? Wklej treść potwierdzenia zakupu (np. z Eventim), a kalendarz sam
+odczyta nazwę, datę, godzinę i miejsce i doda wydarzenie z przypomnieniem. Tekst maila jest
+czytany tylko na telefonie.
+
 DZIAŁA BEZ INTERNETU
 Aplikacja nie wymaga połączenia z siecią — łączy się tylko wtedy, gdy włączysz terminarze
 sportowe, i wyłącznie po to, żeby je pobrać. Twoje wydarzenia zapisują się wyłącznie

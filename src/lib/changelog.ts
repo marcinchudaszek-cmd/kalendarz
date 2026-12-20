@@ -8,6 +8,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.9.0',
+    date: 'grudzień 2026',
+    items: [
+      'Bilety z maila: wklej potwierdzenie zakupu (np. z Eventim), a koncert trafi do kalendarza z datą, miejscem i przypomnieniem',
+    ],
+  },
+  {
     version: '1.8.0',
     date: 'grudzień 2026',
     items: [
